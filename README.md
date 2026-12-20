@@ -2,7 +2,7 @@
 
 Série de cartes multimédia pour Home Assistant, pensée pour le mobile, lisible en clair et en sombre (charte « Google Nest » : sans ombre, coins 10 px).
 
-## Dernière version : 0.1.0
+## Dernière version : 1.0.0
 
 Première version : 8 cartes avec éditeur graphique. Détail complet dans [CHANGELOG.md](CHANGELOG.md).
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.1.0
+## 1.0.0
 
 Première version : 8 cartes multimédia avec éditeur graphique.
 

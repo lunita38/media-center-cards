@@ -461,7 +461,7 @@ class CreatorsCard extends MCBase {
   }
   label(cr) {
     if (cr.name) return cr.name; const s = this._hass.states[cr.entity]; let n = s?.attributes?.friendly_name || cr.entity;
-    n = n.replace(/ Derni[eè]re mise en ligne$/i, ""); const obj = cr.entity.split(".")[1]; if (n.startsWith(obj + " ")) n = n.slice(obj.length + 1); return n;
+    n = n.replace(/ (Derni[eè]re mise en ligne|Latest (video|short|upload|stream)|Dernier short|Derni[eè]re vid[eé]o)$/i, ""); const obj = cr.entity.split(".")[1]; if (n.startsWith(obj + " ")) n = n.slice(obj.length + 1); return n;
   }
   info(cr) {
     const s = this._hass.states[cr.entity]; if (!s || isUnav(s)) return null; const a = s.attributes;
@@ -478,7 +478,11 @@ class CreatorsCard extends MCBase {
     let out = this.title("Créateurs", "⭐");
     if (!list.length) return out + `<div class="empty">Aucune source : active la recherche YouTube/Twitch ou ajoute des capteurs dans l'éditeur.</div>`;
     const lim = (c.new_hours || 24) * 3600e3, live = [], fresh = [], rest = [], miss = [];
-    list.forEach((cr) => { const i = this.info(cr); if (!i) return miss.push(this.label(cr)); (i.live ? live : i.kind === "youtube" && Date.now() - i.pub < lim ? fresh : rest).push([cr, i]); });
+    // Une seule ligne par chaîne : l'intégration YouTube crée « Dernière mise en ligne », « Latest video » et « Latest short » ; on garde la plus récente.
+    const best = new Map(), missSet = new Set();
+    list.forEach((cr) => { const i = this.info(cr), key = (cr.kind || "") + "|" + this.label(cr).toLowerCase(); if (!i) return missSet.add(this.label(cr)); const o = best.get(key); if (!o || (i.live && !o[1].live) || (i.live === o[1].live && i.pub > o[1].pub)) best.set(key, [cr, i]); });
+    const vids = new Set(); best.forEach(([cr, i]) => { const v = i.s.attributes.video_id; if (v && vids.has(v)) return; if (v) vids.add(v); missSet.delete(this.label(cr)); (i.live ? live : i.kind === "youtube" && Date.now() - i.pub < lim ? fresh : rest).push([cr, i]); });
+    miss.push(...missSet);
     fresh.sort((a, b) => b[1].pub - a[1].pub); rest.sort((a, b) => b[1].pub - a[1].pub);
     const row = ([cr, i]) => `<div class="row"><div class="row grow click" data-a="more" data-v="${esc(cr.entity)}"><div class="art c-${i.live ? "red" : i.kind === "twitch" ? "violet" : "grey"}">${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : i.live ? "🔴" : i.kind === "twitch" ? "🟣" : "▶️"}</div><div class="grow"><div class="t1">${i.live ? "🔴 " : ""}${esc(this.label(cr))}</div><div class="t2">${esc([i.live && i.kind === "twitch" ? i.game || "En direct" : "", i.title, i.live ? `depuis ${since(i.pub)}` : i.kind === "youtube" ? `il y a ${since(i.pub)}` : "hors ligne"].filter(Boolean).join(" · "))}</div></div></div>${i.url && c.target ? `<button class="btn" data-a="play" data-v="${esc(i.url)}">▶ ${esc(c.target_label || "TV")}</button>` : ""}</div>`;
     if (live.length) out += `<div class="sec">En direct</div>` + live.map(row).join("");

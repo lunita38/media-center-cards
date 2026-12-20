@@ -4,6 +4,7 @@
 
 - `media-now-card` (En cours) : affiche aussi les écrans allumés (TV, Shield…) avec le nom de l'appli ouverte (ex. « Orange TV »), au lieu de « Rien en lecture ». Nouvelle option `show_on` (activée par défaut).
 - `media-now-card` : un même écran vu par plusieurs intégrations (Android TV, Philips…) n'apparaît qu'une fois.
+- `creators-card` (Créateurs) : une seule ligne par chaîne YouTube. L'intégration crée trois capteurs par chaîne (« Dernière mise en ligne », « Latest video », « Latest short ») ; la carte garde la publication la plus récente, et une même vidéo n'apparaît qu'une fois.
 
 ## 1.0.0
 

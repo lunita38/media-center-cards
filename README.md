@@ -4,7 +4,7 @@ Série de cartes multimédia pour Home Assistant, pensée pour le mobile, lisibl
 
 ## Dernière version : 1.1.0
 
-La carte En cours affiche aussi les écrans allumés (TV, Shield…) avec leur appli, et chaque écran une seule fois. Détail complet dans [CHANGELOG.md](CHANGELOG.md).
+En cours affiche aussi les écrans allumés (TV, Shield…) avec leur appli, une seule fois par écran. Créateurs n'affiche plus qu'une ligne par chaîne YouTube. Détail complet dans [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation
 

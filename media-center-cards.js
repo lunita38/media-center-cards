@@ -1,7 +1,7 @@
 /* Media Center Cards — série de cartes multimédia pour Home Assistant
  * Charte Google Nest : sans ombre, coins 10 px, couleurs hsl, clair/sombre via les variables du thème.
  */
-const MCC_VERSION = "1.0.0";
+const MCC_VERSION = "1.0.1";
 
 /* ---------- utilitaires ---------- */
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,6 +19,9 @@ const since = (iso) => fmtDur((Date.now() - new Date(iso).getTime()) / 1000);
 const STATE_FR = { playing: "Lecture", paused: "Pause", idle: "Veille", standby: "Veille", on: "Allumé", off: "Éteint", buffering: "Chargement", unavailable: "Indisponible", unknown: "Inconnu" };
 const PILL = { playing: "green", buffering: "green", paused: "amber", on: "green", idle: "grey", standby: "grey", off: "grey" };
 const devIcon = (s) => { const dc = s?.attributes?.device_class; if (s?.attributes?.mass_player_type === "group") return "🔊"; if (dc === "tv") return "📺"; if (dc === "receiver") return "🎚️"; return "🔈"; };
+// Nom lisible d'une appli Android TV (« com.orange.owtv.tv » → « Orange TV »).
+const APP_FR = { "com.orange.owtv.tv": "Orange TV", "org.droidtv.playtv": "TV", "com.google.android.youtube.tv": "YouTube", "com.teamsmart.videomanager.tv": "SmartTube", "com.liskovsoft.smarttubetv.beta": "SmartTube", "com.netflix.ninja": "Netflix", "com.amazon.amazonvideo.livingroom": "Prime Video", "com.disney.disneyplus": "Disney+", "tv.twitch.android.app": "Twitch", "com.plexapp.android": "Plex", "org.jellyfin.androidtv": "Jellyfin", "org.xbmc.kodi": "Kodi", "com.canal.android.canal": "Canal+", "fr.francetv.pluzz": "france.tv", "com.spotify.tv.android": "Spotify", "com.google.android.tvlauncher": "Accueil", "com.google.android.apps.tv.launcherx": "Accueil", "com.nvidia.shield.ask": "Accueil" };
+const appLabel = (s) => { const a = s.attributes, raw = a.app_name || a.app_id || ""; const id = raw.split("-")[0].replace(/\.[A-Z]\w*Activity$/, ""); if (APP_FR[id]) return APP_FR[id]; if (raw && !/^[\w]+(\.[\w]+)+$/.test(raw.split("-")[0])) return raw; if (!raw) return ""; const parts = id.split(".").filter((p) => !["com", "org", "tv", "android", "app", "fr", "net"].includes(p)); const w = parts[parts.length - 1] || id; return w.charAt(0).toUpperCase() + w.slice(1); };
 const ICON_COLORS = ["violet", "blue", "amber", "green", "red", "cyan"];
 const fname = (hass, id, n) => n || hass.states[id]?.attributes?.friendly_name || id;
 const navigate = (path) => { history.pushState(null, "", path); window.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: false } })); };
@@ -137,26 +140,34 @@ const S = {
  * =================================================================== */
 class MediaNowCard extends MCBase {
   get tick() { return 30000; }
-  static getConfigElement() { return document.createElement(mkEditor("media-now-card-editor", [S.title, S.icon, S.mp("entities", "Lecteurs suivis (vide = tous)", true), S.obj("exclude", "Lecteurs à ignorer (liste)"), S.e("timer", "Minuterie à afficher", "timer"), S.txt("timer_label", "Libellé de la minuterie"), S.e("alert_entity", "Capteur « en marche » (alerte si arrêté)", "binary_sensor"), S.txt("alert_text", "Texte de l'alerte"), S.bool("show_paused", "Afficher aussi les pauses")])); }
-  static getStubConfig() { return { title: "En cours", show_paused: true }; }
+  static getConfigElement() { return document.createElement(mkEditor("media-now-card-editor", [S.title, S.icon, S.mp("entities", "Lecteurs suivis (vide = tous)", true), S.obj("exclude", "Lecteurs à ignorer (liste)"), S.e("timer", "Minuterie à afficher", "timer"), S.txt("timer_label", "Libellé de la minuterie"), S.e("alert_entity", "Capteur « en marche » (alerte si arrêté)", "binary_sensor"), S.txt("alert_text", "Texte de l'alerte"), S.bool("show_paused", "Afficher aussi les pauses"), S.bool("show_on", "Afficher aussi les écrans allumés (TV, Shield…)")])); }
+  static getStubConfig() { return { title: "En cours", show_paused: true, show_on: true }; }
   html() {
     const h = this._hass, c = this._cfg;
     const ids = c.entities?.length ? c.entities.map((e) => ent(e).entity) : Object.keys(h.states).filter((k) => k.startsWith("media_player."));
     const ex = asList(c.exclude);
     const want = ["playing", "buffering"].concat(c.show_paused === false ? [] : ["paused"]);
-    let rows = ids.map((id) => h.states[id]).filter((s) => s && want.includes(s.state) && !ex.includes(s.entity_id));
+    // Écran allumé (Android TV, Shield…) : état « on » avec une appli ou un titre connu.
+    const isOn = (s) => c.show_on !== false && s.state === "on" && !!(s.attributes.app_name || s.attributes.app_id || s.attributes.media_title);
+    let rows = ids.map((id) => h.states[id]).filter((s) => s && (want.includes(s.state) || isOn(s)) && !ex.includes(s.entity_id));
     const members = new Set(); rows.forEach((s) => { if (s.attributes.mass_player_type === "group") asList(s.attributes.group_members).forEach((m) => members.add(m)); });
     rows = rows.filter((s) => !members.has(s.entity_id));
-    const seen = new Set(); rows = rows.filter((s) => { const k = (s.attributes.friendly_name || "") + "|" + (s.attributes.media_title || ""); if (seen.has(k)) return false; seen.add(k); return true; });
-    rows.sort((a, b) => (a.state === "playing" ? 0 : 1) - (b.state === "playing" ? 0 : 1));
+    const rank = (s) => (s.state === "playing" || s.state === "buffering" ? 0 : s.state === "paused" ? 1 : 2);
+    const rich = (s) => (s.attributes.media_title ? 2 : 0) + (s.attributes.entity_picture ? 1 : 0);
+    rows.sort((a, b) => rank(a) - rank(b) || rich(b) - rich(a));
+    // Un seul affichage par appareil (plusieurs intégrations pour la même TV) puis par nom|titre.
+    const seen = new Set(); rows = rows.filter((s) => { const dev = h.entities?.[s.entity_id]?.device_id; const k = dev ? "d:" + dev : (s.attributes.friendly_name || "") + "|" + appLabel(s); if (seen.has(k)) return false; seen.add(k); return true; });
+    // Même écran vu par deux intégrations (« Tv salon » et « Tv salon Android tv ») : même appli et nom qui commence pareil.
+    const kept = []; rows = rows.filter((s) => { const nm = (s.attributes.friendly_name || "").toLowerCase(), ap = appLabel(s); const dup = kept.some((k) => { const kn = (k.attributes.friendly_name || "").toLowerCase(); return rank(k) === rank(s) && appLabel(k) === ap && kn && nm && (kn.startsWith(nm) || nm.startsWith(kn)); }); if (!dup) kept.push(s); return !dup; });
     let out = this.title("En cours", "▶️");
     if (!rows.length) out += `<div class="empty">Rien en lecture.</div>`;
     rows.forEach((s, i) => {
       const a = s.attributes, img = safeImg(a.entity_picture_local || a.entity_picture);
-      const t = a.media_title || a.app_name || a.source || STATE_FR[s.state];
+      const on = s.state === "on", app = appLabel(s);
+      const t = on ? (app || "Allumé") : a.media_title || app || a.source || STATE_FR[s.state];
       const n = a.mass_player_type === "group" && a.group_members?.length ? `${a.friendly_name} · ${a.group_members.length} enceintes` : a.friendly_name || s.entity_id;
-      const sub = [n, a.media_artist || a.app_name, since(s.last_changed)].filter(Boolean).filter((v, j, arr) => arr.indexOf(v) === j).join(" · ");
-      out += `<div class="row"><div class="row grow click" data-a="more" data-v="${esc(s.entity_id)}"><div class="art c-${ICON_COLORS[i % 6]}">${img ? `<img src="${esc(img)}" alt="">` : devIcon(s)}</div><div class="grow"><div class="t1">${esc(t)}</div><div class="t2">${esc(sub)}</div></div></div><button class="btn" data-a="pp" data-v="${esc(s.entity_id)}" aria-label="Lecture/pause">${s.state === "paused" ? "▶" : "⏸"}</button></div>`;
+      const sub = [n, on ? "Allumé" : a.media_artist || app, since(s.last_changed)].filter(Boolean).filter((v, j, arr) => arr.indexOf(v) === j).join(" · ");
+      out += `<div class="row"><div class="row grow click" data-a="more" data-v="${esc(s.entity_id)}"><div class="art c-${ICON_COLORS[i % 6]}">${img ? `<img src="${esc(img)}" alt="">` : devIcon(s)}</div><div class="grow"><div class="t1">${esc(t)}</div><div class="t2">${esc(sub)}</div></div></div>${on ? "" : `<button class="btn" data-a="pp" data-v="${esc(s.entity_id)}" aria-label="Lecture/pause">${s.state === "paused" ? "▶" : "⏸"}</button>`}</div>`;
     });
     const tm = c.timer && h.states[c.timer];
     if (tm && tm.state !== "idle") {

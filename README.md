@@ -2,9 +2,9 @@
 
 Série de cartes multimédia pour Home Assistant, pensée pour le mobile, lisible en clair et en sombre (charte « Google Nest » : sans ombre, coins 10 px).
 
-## Dernière version : 1.0.0
+## Dernière version : 1.1.0
 
-Première version : 8 cartes avec éditeur graphique. Détail complet dans [CHANGELOG.md](CHANGELOG.md).
+En cours affiche aussi les écrans allumés (TV, Shield…) avec leur appli, une seule fois par écran. Créateurs n'affiche plus qu'une ligne par chaîne YouTube. Détail complet dans [CHANGELOG.md](CHANGELOG.md).
 
 ## Installation
 
@@ -15,7 +15,7 @@ Marketplace (HACS) → menu ⋮ → Dépôts personnalisés → `https://github.
 Chaque image montre la carte en mode clair (à gauche) et sombre (à droite), à la largeur d'un téléphone.
 
 ### En cours · `custom:media-now-card`
-Ce qui joue partout, sans doublons ni membres de groupe, avec la minuterie en cours et une alerte si Music Assistant est arrêté.
+Ce qui joue partout, plus les écrans allumés avec leur appli (TV, Shield…), sans doublons ni membres de groupe, avec la minuterie en cours et une alerte si Music Assistant est arrêté.
 
 ![En cours](images/media-now-card.png)
 

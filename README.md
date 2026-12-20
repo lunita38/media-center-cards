@@ -2,7 +2,7 @@
 
 Série de cartes multimédia pour Home Assistant, pensée pour le mobile, lisible en clair et en sombre (charte « Google Nest » : sans ombre, coins 10 px).
 
-## Dernière version : 1.0.1
+## Dernière version : 1.1.0
 
 La carte En cours affiche aussi les écrans allumés (TV, Shield…) avec leur appli, et chaque écran une seule fois. Détail complet dans [CHANGELOG.md](CHANGELOG.md).
 

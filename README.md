@@ -50,7 +50,7 @@ Coller un lien YouTube, Twitch, une URL ou un identifiant, choisir l'écran, env
 ![Diffuser](images/stream-launcher-card.png)
 
 ### Créateurs · `custom:creators-card`
-Favoris YouTube et Twitch en direct ou avec une nouvelle vidéo, bouton ▶ pour lancer sur la TV.
+Favoris YouTube et Twitch en direct ou avec une nouvelle vidéo, bouton ▶ pour lancer sur la TV. Avec `auto_youtube: true` et `auto_twitch: true`, la carte trouve seule les capteurs YouTube (video_id + published_at) et les chaînes Twitch suivies.
 
 ![Créateurs](images/creators-card.png)
 

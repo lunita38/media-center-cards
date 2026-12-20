@@ -10,5 +10,5 @@ Première version : 8 cartes multimédia avec éditeur graphique.
 - `media-volume-card` (Mixeur) : tous les volumes, raccourcis (Parler, Sourdine…) et bouton Rétablir.
 - `av-receiver-card` (Ampli) : volume en dB, sources, mode son, décodeur, scènes, options, courbe du volume sur 24 h, historique des réglages.
 - `stream-launcher-card` (Diffuser) : coller un lien YouTube, Twitch, une URL ou un ID et l'envoyer sur un écran, avec les récents.
-- `creators-card` (Créateurs) : favoris YouTube et Twitch en direct ou avec une nouvelle vidéo.
+- `creators-card` (Créateurs) : favoris YouTube et Twitch en direct ou avec une nouvelle vidéo, trouvés automatiquement (capteurs YouTube avec video_id/published_at, chaînes Twitch suivies).
 - `ma-status-card` (Statut Music Assistant) : état, version, processeur, mémoire, lecteurs prêts et indisponibles.

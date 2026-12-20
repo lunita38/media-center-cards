@@ -437,29 +437,44 @@ class StreamLauncherCard extends MCBase {
  * =================================================================== */
 class CreatorsCard extends MCBase {
   get tick() { return 60000; }
-  static getConfigElement() { return document.createElement(mkEditor("creators-card-editor", [S.title, S.icon, S.obj("creators", "Créateurs", "- entity: sensor.xxx / name: Nemellia / kind: twitch|youtube"), S.mp("target", "Écran pour ▶"), S.txt("target_label", "Libellé du bouton (ex. TV)"), S.num("new_hours", "« Nouvelle vidéo » si publiée depuis moins de (heures)", 1, 168)])); }
-  static getStubConfig() { return { title: "Créateurs", creators: [] }; }
+  static getConfigElement() { return document.createElement(mkEditor("creators-card-editor", [S.title, S.icon, S.bool("auto_youtube", "Trouver seul les capteurs YouTube (video_id + published_at)"), S.bool("auto_twitch", "Trouver seul les chaînes Twitch suivies"), S.obj("creators", "Créateurs en plus", "- entity: sensor.xxx / name: Nemellia / kind: twitch|youtube / channel: login"), S.obj("exclude", "Capteurs à ignorer (liste)"), S.mp("target", "Écran pour ▶"), S.txt("target_label", "Libellé du bouton (ex. TV)"), S.num("new_hours", "« Nouvelle vidéo » si publiée depuis moins de (heures)", 1, 168)])); }
+  static getStubConfig() { return { title: "Créateurs", auto_youtube: true, auto_twitch: true }; }
+  list() {
+    const h = this._hass, c = this._cfg, ex = asList(c.exclude), out = asList(c.creators).map(ent), seen = new Set(out.map((e) => e.entity));
+    Object.values(h.states).forEach((s) => {
+      const id = s.entity_id, a = s.attributes; if (!id.startsWith("sensor.") || seen.has(id) || ex.includes(id)) return;
+      if (c.auto_youtube && a.video_id && a.published_at) out.push({ entity: id, kind: "youtube" });
+      else if (c.auto_twitch && asList(a.options).includes("streaming") && "following" in a) out.push({ entity: id, kind: "twitch" });
+    });
+    return out;
+  }
+  label(cr) {
+    if (cr.name) return cr.name; const s = this._hass.states[cr.entity]; let n = s?.attributes?.friendly_name || cr.entity;
+    n = n.replace(/ Derni[eè]re mise en ligne$/i, ""); const obj = cr.entity.split(".")[1]; if (n.startsWith(obj + " ")) n = n.slice(obj.length + 1); return n;
+  }
   info(cr) {
     const s = this._hass.states[cr.entity]; if (!s || isUnav(s)) return null; const a = s.attributes;
-    const live = ["streaming", "live", "on"].includes(s.state) || String(s.state).includes("🔴") || a.live === true;
-    const pub = a.published_at || a.published || a.started_at || s.last_changed;
-    const id = a.video_id || a.id;
-    const kind = cr.kind || (/twitch/i.test(cr.entity + (a.attribution || "")) || a.game !== undefined ? "twitch" : "youtube");
-    const url = a.url || a.video_url || (kind === "youtube" && id ? `https://www.youtube.com/watch?v=${id}` : kind === "twitch" ? `https://www.twitch.tv/${a.channel || a.user_login || cr.channel || String(cr.name || "").toLowerCase()}` : "");
-    return { s, live, kind, url, pub: new Date(pub), title: a.title || (live ? "" : s.state), game: a.game };
+    const kind = cr.kind || (asList(a.options).includes("streaming") ? "twitch" : "youtube");
+    const pub = new Date(a.published_at || a.started_at || s.last_changed);
+    const live = kind === "twitch" ? s.state === "streaming" : (String(s.state).includes("🔴") || a.live === true) && Date.now() - pub < 12 * 3600e3;
+    const chan = cr.channel || a.channel || a.user_login || cr.entity.split(".")[1];
+    const url = a.url || a.video_url || (kind === "youtube" ? (a.video_id ? `https://www.youtube.com/watch?v=${a.video_id}` : "") : `https://www.twitch.tv/${chan}`);
+    const title = kind === "twitch" ? a.title : s.state;
+    return { s, live, kind, url, pub, title: title ? String(title).replace(/^🔴\s*/, "") : "", game: a.game, img: safeImg(a.entity_picture || a.channel_picture) };
   }
   html() {
-    const h = this._hass, c = this._cfg, list = asList(c.creators).map(ent);
+    const c = this._cfg, list = this.list();
     let out = this.title("Créateurs", "⭐");
-    if (!list.length) return out + `<div class="empty">Aucune source : ajoute des capteurs YouTube ou Twitch dans l'éditeur.</div>`;
+    if (!list.length) return out + `<div class="empty">Aucune source : active la recherche YouTube/Twitch ou ajoute des capteurs dans l'éditeur.</div>`;
     const lim = (c.new_hours || 24) * 3600e3, live = [], fresh = [], rest = [], miss = [];
-    list.forEach((cr) => { const i = this.info(cr); if (!i) return miss.push(cr.name || cr.entity); (i.live ? live : Date.now() - i.pub < lim ? fresh : rest).push([cr, i]); });
-    const row = ([cr, i], k) => `<div class="row"><div class="row grow click" data-a="more" data-v="${esc(cr.entity)}"><div class="art c-${i.live ? "red" : i.kind === "twitch" ? "violet" : "grey"}">${i.live ? "🔴" : i.kind === "twitch" ? "🟣" : "▶️"}</div><div class="grow"><div class="t1">${esc(cr.name || fname(h, cr.entity))}</div><div class="t2">${esc([i.live ? i.game || "En direct" : "", i.title, i.live ? since(i.pub) : `il y a ${since(i.pub)}`].filter(Boolean).join(" · "))}</div></div></div>${i.url && c.target ? `<button class="btn" data-a="play" data-v="${esc(i.url)}">▶ ${esc(c.target_label || "TV")}</button>` : ""}</div>`;
+    list.forEach((cr) => { const i = this.info(cr); if (!i) return miss.push(this.label(cr)); (i.live ? live : i.kind === "youtube" && Date.now() - i.pub < lim ? fresh : rest).push([cr, i]); });
+    fresh.sort((a, b) => b[1].pub - a[1].pub); rest.sort((a, b) => b[1].pub - a[1].pub);
+    const row = ([cr, i]) => `<div class="row"><div class="row grow click" data-a="more" data-v="${esc(cr.entity)}"><div class="art c-${i.live ? "red" : i.kind === "twitch" ? "violet" : "grey"}">${i.img ? `<img src="${esc(i.img)}" alt="" loading="lazy">` : i.live ? "🔴" : i.kind === "twitch" ? "🟣" : "▶️"}</div><div class="grow"><div class="t1">${i.live ? "🔴 " : ""}${esc(this.label(cr))}</div><div class="t2">${esc([i.live && i.kind === "twitch" ? i.game || "En direct" : "", i.title, i.live ? `depuis ${since(i.pub)}` : i.kind === "youtube" ? `il y a ${since(i.pub)}` : "hors ligne"].filter(Boolean).join(" · "))}</div></div></div>${i.url && c.target ? `<button class="btn" data-a="play" data-v="${esc(i.url)}">▶ ${esc(c.target_label || "TV")}</button>` : ""}</div>`;
     if (live.length) out += `<div class="sec">En direct</div>` + live.map(row).join("");
-    if (fresh.length) out += `<div class="sec">Nouvelles vidéos</div>` + fresh.map(row).join("");
+    if (fresh.length) out += `<div class="sec">Nouvelles vidéos (${c.new_hours || 24} h)</div>` + fresh.map(row).join("");
     if (!live.length && !fresh.length) out += `<div class="empty">Personne en direct, rien de nouveau.</div>`;
     if (rest.length) { out += `<div class="fold ${this._open ? "open" : ""}" data-a="fold"><span>Les autres (${rest.length})</span><span class="chev">›</span></div>`; if (this._open) out += rest.map(row).join(""); }
-    if (miss.length) out += `<div class="row"><div class="art hatch" style="width:28px;height:28px"></div><div class="t2 grow">Source absente : ${esc(miss.join(", "))}</div></div>`;
+    if (miss.length) out += `<div class="row"><div class="art hatch" style="width:28px;height:28px"></div><div class="t2 grow">Source indisponible : ${esc(miss.join(", "))}</div></div>`;
     return out + this.msgHtml();
   }
   onAction(a, v) {
